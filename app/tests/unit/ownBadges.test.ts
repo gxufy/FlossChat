@@ -1,0 +1,212 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PreviewIdentityResponse } from '@/features/multichat/previewIdentity';
+import {
+  OWN_BADGES_KEEP_MS,
+  forgetOwnBadges,
+  loadOwnBadges,
+  storedOwnBadges,
+  type OwnBadgesLookups,
+} from '@/lib/ownBadges';
+import type { UnifiedBadge } from '@/lib/types';
+
+const ACCOUNT = { id: '42', login: 'viewer', displayName: 'Viewer' };
+const KEY = 'flosschat:own-badges:v1:42';
+
+const identity = (badgeUrl = 'https://cdn.example/prime.png'): PreviewIdentityResponse => ({
+  identity: { userId: '42', login: 'viewer', displayName: 'Viewer', chatColor: '#FF7A00' },
+  providers: {
+    Twitch: {
+      status: 'loaded',
+      resources: { globalBadges: {}, channelBadges: {}, ownedBadges: [{ type: 'premium', version: '1', url: badgeUrl, title: 'Prime' }] },
+    },
+  },
+});
+
+const chatterino: UnifiedBadge = { type: 'community:chatterino:top', title: 'Top', url: 'https://cdn.example/chatterino.png' };
+const previews: UnifiedBadge = { type: 'community:previews:m12', title: 'Previews', url: '/badges/previews/badge_m12.webp' };
+const jilChat: UnifiedBadge = { type: 'community:jilchat:owl', title: 'Owl', url: 'https://cdn.example/owl.png' };
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<T>((onResolve, onReject) => {
+    resolve = onResolve;
+    reject = onReject;
+  });
+  return { promise, resolve, reject };
+}
+
+function lookups() {
+  const identityAnswer = deferred<PreviewIdentityResponse | null>();
+  const communityAnswer = deferred<UnifiedBadge[]>();
+  const jilChatAnswer = deferred<{ badges: UnifiedBadge[]; authoritative: boolean }>();
+  const calls: string[] = [];
+  const api: OwnBadgesLookups = {
+    identity: (login) => {
+      calls.push(`identity:${login}`);
+      return identityAnswer.promise;
+    },
+    community: (account) => {
+      calls.push(`community:${account.id}:${account.login}:${account.displayName}`);
+      return communityAnswer.promise;
+    },
+    jilChat: (userId) => {
+      calls.push(`jilchat:${userId}`);
+      return jilChatAnswer.promise;
+    },
+  };
+  return { api, calls, identityAnswer, communityAnswer, jilChatAnswer };
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const communityTypes = (response: PreviewIdentityResponse | undefined) =>
+  (response?.communityBadges ?? []).map((badge) => badge.type);
+
+function keepInStorage(response: PreviewIdentityResponse, savedAt = Date.now()) {
+  localStorage.setItem(KEY, JSON.stringify({ savedAt, response }));
+}
+
+beforeEach(() => localStorage.clear());
+afterEach(() => {
+  localStorage.clear();
+  vi.useRealTimers();
+});
+
+describe('own badges on /badges', () => {
+  it('starts all three lookups at once, from the session account alone', () => {
+    const { api, calls } = lookups();
+    loadOwnBadges(ACCOUNT, () => {}, api);
+    expect(calls).toEqual(['identity:viewer', 'community:42:viewer:Viewer', 'jilchat:42']);
+  });
+
+  it('shows each answer as it arrives, in any order', async () => {
+    const { api, identityAnswer, communityAnswer, jilChatAnswer } = lookups();
+    const updates: PreviewIdentityResponse[] = [];
+    loadOwnBadges(ACCOUNT, (response) => updates.push(response), api);
+    expect(updates).toHaveLength(0);
+
+    communityAnswer.resolve([chatterino, previews]);
+    await settle();
+    expect(updates.at(-1)?.identity.userId).toBe('42');
+    expect(updates.at(-1)?.providers).toEqual({});
+    expect(communityTypes(updates.at(-1))).toEqual(['community:chatterino:top', 'community:previews:m12']);
+
+    jilChatAnswer.resolve({ badges: [jilChat], authoritative: true });
+    await settle();
+    expect(communityTypes(updates.at(-1))).toEqual([
+      'community:chatterino:top', 'community:previews:m12', 'community:jilchat:owl',
+    ]);
+
+    identityAnswer.resolve(identity());
+    await settle();
+    expect(updates.at(-1)?.providers.Twitch?.resources.ownedBadges?.[0]?.title).toBe('Prime');
+    expect(updates.at(-1)?.identity.chatColor).toBe('#FF7A00');
+    expect(communityTypes(updates.at(-1))).toHaveLength(3);
+  });
+
+  it('keeps the full answer, and the next visit shows it before any lookup answers', async () => {
+    const first = lookups();
+    loadOwnBadges(ACCOUNT, () => {}, first.api);
+    first.identityAnswer.resolve(identity());
+    first.communityAnswer.resolve([chatterino, previews]);
+    first.jilChatAnswer.resolve({ badges: [jilChat], authoritative: true });
+    await settle();
+    expect(storedOwnBadges(ACCOUNT)?.providers.Twitch?.resources.ownedBadges?.[0]?.title).toBe('Prime');
+
+    const second = lookups();
+    const updates: PreviewIdentityResponse[] = [];
+    loadOwnBadges(ACCOUNT, (response) => updates.push(response), second.api);
+    expect(updates).toHaveLength(1);
+    expect(updates[0]?.providers.Twitch?.resources.ownedBadges?.[0]?.title).toBe('Prime');
+    expect(communityTypes(updates[0])).toEqual([
+      'community:chatterino:top', 'community:previews:m12', 'community:jilchat:owl',
+    ]);
+
+    /* Fresh answers replace it; a JilChat lookup that was skipped keeps the
+       JilChat badge it had. */
+    second.communityAnswer.resolve([previews]);
+    second.jilChatAnswer.resolve({ badges: [], authoritative: false });
+    second.identityAnswer.resolve(identity('https://cdn.example/turbo.png'));
+    await settle();
+    expect(communityTypes(updates.at(-1))).toEqual(['community:previews:m12', 'community:jilchat:owl']);
+    expect(updates.at(-1)?.providers.Twitch?.resources.ownedBadges?.[0]?.url).toBe('https://cdn.example/turbo.png');
+    expect(communityTypes(storedOwnBadges(ACCOUNT) ?? undefined)).toEqual(['community:previews:m12', 'community:jilchat:owl']);
+  });
+
+  it('a JilChat answer that says none takes the old JilChat badge away', async () => {
+    keepInStorage({ ...identity(), communityBadges: [chatterino, jilChat] });
+    const { api, jilChatAnswer } = lookups();
+    const updates: PreviewIdentityResponse[] = [];
+    loadOwnBadges(ACCOUNT, (response) => updates.push(response), api);
+    jilChatAnswer.resolve({ badges: [], authoritative: true });
+    await settle();
+    expect(communityTypes(updates.at(-1))).toEqual(['community:chatterino:top']);
+  });
+
+  it('keeps nothing until both the identity and the community badges answered', async () => {
+    const failed = lookups();
+    loadOwnBadges(ACCOUNT, () => {}, failed.api);
+    failed.identityAnswer.resolve(null);
+    failed.communityAnswer.resolve([chatterino]);
+    failed.jilChatAnswer.resolve({ badges: [], authoritative: true });
+    await settle();
+    expect(localStorage.getItem(KEY)).toBeNull();
+
+    const broken = lookups();
+    loadOwnBadges(ACCOUNT, () => {}, broken.api);
+    broken.identityAnswer.resolve(identity());
+    broken.communityAnswer.reject(new Error('offline'));
+    broken.jilChatAnswer.reject(new Error('offline'));
+    await settle();
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it('ignores an identity for another account', async () => {
+    const { api, identityAnswer } = lookups();
+    const updates: PreviewIdentityResponse[] = [];
+    loadOwnBadges(ACCOUNT, (response) => updates.push(response), api);
+    identityAnswer.resolve({ ...identity(), identity: { userId: '7', login: 'viewer', displayName: 'Viewer' } });
+    await settle();
+    expect(updates).toHaveLength(0);
+  });
+
+  it('stops updating once stopped', async () => {
+    const { api, identityAnswer, communityAnswer } = lookups();
+    const updates: PreviewIdentityResponse[] = [];
+    const stop = loadOwnBadges(ACCOUNT, (response) => updates.push(response), api);
+    stop();
+    identityAnswer.resolve(identity());
+    communityAnswer.resolve([chatterino]);
+    await settle();
+    expect(updates).toHaveLength(0);
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it('drops a kept answer that is too old, from the future, unreadable or for someone else', () => {
+    const now = Date.now();
+    keepInStorage(identity(), now - OWN_BADGES_KEEP_MS - 1);
+    expect(storedOwnBadges(ACCOUNT, now)).toBeNull();
+    expect(localStorage.getItem(KEY)).toBeNull();
+
+    keepInStorage(identity(), now + 60_000);
+    expect(storedOwnBadges(ACCOUNT, now)).toBeNull();
+
+    keepInStorage({ ...identity(), communityBadges: [{ type: 'community:x:y', url: 'javascript:alert(1)' }] });
+    expect(storedOwnBadges(ACCOUNT)).toBeNull();
+
+    localStorage.setItem(KEY, '{not json');
+    expect(storedOwnBadges(ACCOUNT)).toBeNull();
+
+    keepInStorage({ ...identity(), identity: { userId: '7', login: 'other', displayName: 'Other' } });
+    expect(storedOwnBadges(ACCOUNT)).toBeNull();
+
+    keepInStorage(identity(), now - OWN_BADGES_KEEP_MS + 60_000);
+    expect(storedOwnBadges(ACCOUNT, now)?.identity.userId).toBe('42');
+  });
+
+  it('forgets the kept answer on sign-out', () => {
+    keepInStorage(identity());
+    forgetOwnBadges('42');
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+});

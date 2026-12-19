@@ -1,0 +1,110 @@
+/*
+ * The site's shared look (visitor pages only; the OBS overlay never loads it):
+ * a floating glass bar, pill labels with a pulsing dot, glowing pill buttons
+ * with an arrow disc, chips with a coloured icon disc, cards with a lit edge,
+ * and a band of light that sweeps across buttons, chips and cards on hover.
+ * Keyframes live with the shared motion (components/site/motion.ts).
+ *
+ * Pages keep their own colours; these read --gx-accent (FlossChat blue) and
+ * --gx-card when set.
+ */
+:root {
+  --gx-accent: #4a84fa;
+  --gx-accent-2: #6d9dff;
+  --gx-accent-ink: #9bbcff;
+  --gx-edge-warm: rgba(186, 104, 255, .42);
+  --gx-card: #1d1d23;
+}
+
+/* Frosted glass, for bars and floating pills. */
+.gx-glass {
+  background: rgba(26, 26, 32, .74);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, .07);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+
+/* A section label: small caps in a tinted pill, led by a pulsing dot. */
+.gx-label {
+  display: inline-flex; align-items: center; gap: 8px; width: max-content; max-width: 100%;
+  padding: 5px 12px; border-radius: 999px;
+  background: rgba(74, 132, 250, .12); border: 1px solid rgba(74, 132, 250, .3);
+  color: var(--gx-accent-ink);
+  font-size: .68rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; line-height: 1.2;
+}
+.gx-label::before {
+  content: ''; flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%;
+  background: currentColor; box-shadow: 0 0 8px currentColor;
+}
+
+/* A glowing pill button; .gx-btn-arrow is the round disc at its end. */
+.gx-btn {
+  position: relative; overflow: hidden; isolation: isolate;
+  display: inline-flex; align-items: center; justify-content: center; gap: 12px;
+  min-height: 44px; padding: 6px 6px 6px 22px; border: 0; border-radius: 999px;
+  background: linear-gradient(180deg, #5b91ff, #3d74ee); color: #fff;
+  font: inherit; font-weight: 800; letter-spacing: -.01em; text-decoration: none; cursor: pointer;
+  box-shadow: 0 10px 28px rgba(74, 132, 250, .34), inset 0 1px 0 rgba(255, 255, 255, .26);
+}
+.gx-btn:hover { background: linear-gradient(180deg, #6a9bff, #4a80f5); color: #fff; }
+.gx-btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.gx-btn-arrow {
+  display: grid; place-items: center; flex: 0 0 auto; width: 32px; height: 32px; border-radius: 50%;
+  background: rgba(255, 255, 255, .2); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25);
+}
+.gx-btn-arrow svg { width: 16px; height: 16px; }
+/* A quieter one: dark glass with a blue ring. */
+.gx-btn.is-quiet {
+  background: rgba(74, 132, 250, .1); color: var(--gx-accent-ink);
+  box-shadow: inset 0 0 0 1px rgba(74, 132, 250, .45);
+}
+.gx-btn.is-quiet:hover { background: rgba(74, 132, 250, .18); color: #fff; }
+.gx-btn.is-quiet .gx-btn-arrow { background: rgba(74, 132, 250, .25); }
+
+/* A chip: glass pill with a coloured icon disc and a word or two. */
+.gx-chip {
+  position: relative; overflow: hidden; isolation: isolate;
+  display: inline-flex; align-items: center; gap: 9px; padding: 5px 14px 5px 5px; border-radius: 999px;
+  background: rgba(255, 255, 255, .035); border: 1px solid rgba(255, 255, 255, .08);
+  font-size: .76rem; font-weight: 700; color: #d6d6de;
+}
+.gx-chip-icon {
+  display: grid; place-items: center; flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%;
+  background: var(--chip, var(--gx-accent)); color: #fff;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--chip, var(--gx-accent)) 45%, transparent), inset 0 1px 0 rgba(255, 255, 255, .3);
+}
+.gx-chip-icon svg { width: 14px; height: 14px; }
+
+/* A card with a lit edge: blue at the top left, a violet glow at the bottom right. */
+.gx-edge {
+  position: relative; isolation: isolate;
+  border: 1px solid transparent !important;
+  background:
+    linear-gradient(var(--gx-card), var(--gx-card)) padding-box,
+    linear-gradient(135deg, rgba(74, 132, 250, .7), rgba(255, 255, 255, .07) 34%, rgba(255, 255, 255, .04) 66%, var(--gx-edge-warm)) border-box !important;
+}
+
+/* The sweep: a band of light crossing the element once on hover or focus. */
+.gx-sheen { position: relative; overflow: hidden; isolation: isolate; }
+.gx-sheen::after {
+  content: ''; position: absolute; inset: -40% -25%; z-index: 1; pointer-events: none; opacity: 0;
+  background: linear-gradient(100deg, transparent 38%, rgba(255, 255, 255, .1) 46%, rgba(190, 212, 255, .26) 50%, rgba(255, 255, 255, .1) 54%, transparent 62%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gx-label::before { animation: gx-dot-pulse 2s ease-in-out infinite; }
+  .gx-breathe { animation: gx-breathe 3.4s ease-in-out infinite; }
+  .gx-btn, .gx-chip {
+    transition: transform .45s var(--ease-spring), scale .4s var(--ease-spring), background .15s var(--ease-standard), color .15s var(--ease-standard);
+  }
+  .gx-btn:hover { transform: translateY(-2px); }
+  .gx-btn:active, .gx-chip:active { scale: .97; }
+  .gx-btn .gx-btn-arrow { transition: transform .45s var(--ease-spring); }
+  .gx-btn:hover .gx-btn-arrow, a:hover .gx-btn .gx-btn-arrow { transform: translateX(2px); }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .gx-sheen:hover::after, .gx-sheen:focus-visible::after, a:hover > .gx-sheen::after {
+    animation: gx-sheen-sweep 1.3s var(--ease-standard) both;
+  }
+}

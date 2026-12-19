@@ -1,0 +1,149 @@
+/*
+ * The /badges look over badges.css (the generator's Badges popup uses it too):
+ * a floating glass bar, cards with a lit edge, labels led by a pulsing dot,
+ * glowing blue pills for what is chosen, glass buttons, and a band of light
+ * that sweeps across buttons and badge tiles on hover. Same layout, same
+ * controls. Keyframes live with the shared motion (components/site/motion.ts).
+ */
+.fc-badges {
+  --edge: linear-gradient(135deg, rgba(74,132,250,.6), rgba(255,255,255,.06) 32%, rgba(255,255,255,.035) 68%, rgba(186,104,255,.34));
+  --blue: linear-gradient(180deg, #5b91ff, #3d74ee);
+  --blue-hover: linear-gradient(180deg, #6a9bff, #4a80f5);
+  --glow: 0 8px 22px rgba(74,132,250,.32), inset 0 1px 0 rgba(255,255,255,.24);
+  --accent-ink: #9bbcff;
+  --sheen: linear-gradient(100deg, transparent 38%, rgba(255,255,255,.1) 46%, rgba(190,212,255,.26) 50%, rgba(255,255,255,.1) 54%, transparent 62%);
+  background-image:
+    radial-gradient(ellipse 900px 420px at 50% -80px, rgba(74,132,250,.11), transparent),
+    radial-gradient(ellipse 760px 520px at 100% 760px, rgba(186,104,255,.06), transparent);
+}
+
+/* The bar floats: a glass pill, the current page a glowing blue pill. */
+.fc-bar {
+  top: 12px; width: min(1140px, calc(100% - 24px)); margin: 12px auto 0; padding: 6px 6px 6px 16px;
+  border: 1px solid rgba(255,255,255,.07); border-radius: 999px;
+  background: rgba(26,26,32,.74);
+  -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: 0 12px 32px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.05);
+}
+.fc-nav { gap: 2px; padding: 3px; border-radius: 999px; background: rgba(255,255,255,.03); }
+.fc-nav a:hover { background: rgba(255,255,255,.07); }
+.fc-nav a[aria-current="page"] { background: var(--blue); box-shadow: var(--glow); }
+.fc-avatar { box-shadow: 0 0 0 2px rgba(74,132,250,.55), 0 0 12px rgba(74,132,250,.35); }
+.fc-badges:not(.is-modal) .fc-preview { top: 78px; }
+
+/* Cards: a lit edge, blue at the top left and violet at the bottom right. */
+.fc-card {
+  border-color: transparent; border-radius: 22px;
+  background: linear-gradient(var(--card), var(--card)) padding-box, var(--edge) border-box;
+  box-shadow: 0 14px 40px rgba(0,0,0,.38);
+}
+.fc-badges.is-modal {
+  border-color: transparent;
+  background: linear-gradient(#17171c, #17171c) padding-box, var(--edge) border-box;
+}
+.fc-note {
+  border-radius: 14px; background: rgba(26,26,32,.74); border-color: rgba(255,255,255,.08);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+
+/* The live preview stays in view as frosted glass; its title is a label. */
+.fc-preview {
+  background: linear-gradient(rgba(29,29,35,.86), rgba(29,29,35,.86)) padding-box, var(--edge) border-box;
+  -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%);
+}
+.fc-preview h2 {
+  display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px;
+  background: rgba(74,132,250,.12); border: 1px solid rgba(74,132,250,.3); color: var(--accent-ink);
+  font-size: .66rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; line-height: 1.2;
+}
+.fc-preview h2::before, .fc-kicker-dot {
+  content: ''; flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%;
+  background: currentColor; box-shadow: 0 0 8px currentColor;
+}
+.fc-chat { border-radius: 14px; border-color: rgba(255,255,255,.08); }
+.fc-kicker {
+  gap: 8px; padding: 5px 12px; background: rgba(74,132,250,.12); border-color: rgba(74,132,250,.3);
+  color: var(--accent-ink); letter-spacing: .14em;
+}
+
+/* Badge tiles: glass; the one you wear lit blue, its state a blue pill. */
+.fc-tile {
+  overflow: hidden; isolation: isolate; border-radius: 18px;
+  background: rgba(255,255,255,.03); border-color: rgba(255,255,255,.08);
+}
+.fc-tile:hover { background: rgba(255,255,255,.055); border-color: rgba(255,255,255,.2); }
+.fc-tile.is-worn {
+  border-color: transparent;
+  background:
+    linear-gradient(rgba(74,132,250,.16), rgba(74,132,250,.04)) padding-box,
+    linear-gradient(160deg, #6d9dff, rgba(74,132,250,.22) 55%, rgba(186,104,255,.6)) border-box;
+  box-shadow: 0 12px 30px rgba(74,132,250,.24);
+}
+.fc-tile.is-worn .fc-tile-state {
+  padding: 2px 9px; border-radius: 999px; background: var(--blue); color: #fff; box-shadow: var(--glow);
+}
+.fc-tile.is-locked .fc-tile-state { color: var(--accent-ink); }
+
+/* Paint choice: a glass track, the chosen one a glowing blue pill. */
+.fc-paint-sources { background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.08); }
+.fc-paint-source[aria-pressed="true"] { background: var(--blue); box-shadow: var(--glow); }
+.fc-paint-current { border-radius: 14px; background: rgba(255,255,255,.035); border-color: rgba(255,255,255,.08); }
+
+/* Badge order chips. */
+.fc-layout-chip { background: rgba(255,255,255,.03); border-color: rgba(255,255,255,.08); }
+.fc-layout-chip:hover:not(.is-dragging) { border-color: rgba(255,255,255,.2); }
+.fc-layout-chip[aria-pressed="true"] .fc-layout-eye { color: var(--accent-ink); }
+.fc-layout-chip.is-dragging { border-color: #6d9dff; }
+.fc-layout-note { border-radius: 14px; }
+
+/* Buttons: glass pills, and glowing pills for the links out. */
+.fc-ghost {
+  overflow: hidden; isolation: isolate; position: relative;
+  background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.12); color: #d6d6de;
+}
+.fc-ghost:hover:not(:disabled) { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.26); color: #fff; }
+.fc-connect {
+  position: relative; overflow: hidden; isolation: isolate;
+  border-radius: 999px; background: var(--blue); box-shadow: var(--glow);
+}
+.fc-connect:hover { background: var(--blue-hover); }
+.fc-twitch {
+  position: relative; overflow: hidden; isolation: isolate; border-radius: 999px;
+  background: linear-gradient(180deg, #a06bff, #8440f5);
+  box-shadow: 0 10px 28px rgba(145,70,255,.36), inset 0 1px 0 rgba(255,255,255,.24);
+}
+.fc-twitch:hover { background: linear-gradient(180deg, #ad7fff, #9152ff); }
+.fc-owner-button { border-radius: 12px; background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.12); }
+.fc-owner-button:hover:not(:disabled) { border-color: #6d9dff; background: rgba(74,132,250,.1); }
+.fc-owner-row select, .fc-owner-row input { border-radius: 12px; background: rgba(0,0,0,.22); border-color: rgba(255,255,255,.1); }
+.fc-owner-commands { border-radius: 14px; background: rgba(0,0,0,.18); border-color: rgba(255,255,255,.08); }
+.fc-owner-given li { border-radius: 12px; background: rgba(255,255,255,.03); border-color: rgba(255,255,255,.08); }
+
+/* The sweep. */
+.fc-ghost::after, .fc-connect::after, .fc-twitch::after, .fc-tile::after {
+  content: ''; position: absolute; inset: -40% -25%; z-index: 1; pointer-events: none; opacity: 0;
+  background: var(--sheen);
+}
+
+@media (max-width: 720px) {
+  .fc-bar { padding-left: 12px; }
+  .fc-badges:not(.is-modal) .fc-preview { top: 68px; }
+  .fc-preview h2 { align-self: flex-start; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fc-preview h2::before { animation: gx-dot-pulse 2s ease-in-out infinite; }
+  .fc-tile {
+    transition: color var(--dur-fast) var(--ease-standard), background-color var(--dur-fast) var(--ease-standard),
+      border-color var(--dur-fast) var(--ease-standard), box-shadow .25s var(--ease-standard),
+      scale .4s var(--ease-spring), translate .35s var(--ease-spring);
+  }
+  .fc-tile:not(:disabled):hover { translate: 0 -2px; }
+  .fc-connect, .fc-owner-button { transition: background-color .2s var(--ease-standard), border-color .2s var(--ease-standard), scale .4s var(--ease-spring); }
+  .fc-connect:active, .fc-owner-button:not(:disabled):active { scale: .97; }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .fc-ghost:not(:disabled):hover::after, .fc-connect:hover::after, .fc-twitch:hover::after, .fc-tile:not(:disabled):hover::after,
+  .fc-ghost:focus-visible::after, .fc-connect:focus-visible::after, .fc-twitch:focus-visible::after, .fc-tile:focus-visible::after {
+    animation: gx-sheen-sweep 1.3s var(--ease-standard) both;
+  }
+}
